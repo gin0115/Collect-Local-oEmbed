@@ -23,6 +23,14 @@
 			"items": {
 				"type": "object"
 			}
+		},
+		"maxWidth": {
+			"type": "number",
+			"default": 500
+		},
+		"cardGap": {
+			"type": "number",
+			"default": 24
 		}
 	},
 	"editorScript": "file:./index.js",

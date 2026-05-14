@@ -17,6 +17,13 @@
 ( function () {
 	'use strict';
 
+	/**
+	 * Reveal the share dialog for the card that owns the given opener
+	 * button. Moves focus into the dialog's currently-selected tab so
+	 * keyboard users land somewhere useful.
+	 *
+	 * @param {HTMLElement} opener The .wp-embed-share-dialog-open button.
+	 */
 	function openDialog( opener ) {
 		var card = opener.closest( '.wp-embed' );
 		if ( ! card ) {
@@ -36,6 +43,11 @@
 		}
 	}
 
+	/**
+	 * Hide the given dialog and return focus to its card's opener button.
+	 *
+	 * @param {HTMLElement|null} dialog The .wp-embed-share-dialog element to hide.
+	 */
 	function closeDialog( dialog ) {
 		if ( ! dialog ) {
 			return;
@@ -51,6 +63,14 @@
 		}
 	}
 
+	/**
+	 * Move the active tab inside a single share dialog. Updates
+	 * aria-selected / tabindex on the buttons and aria-hidden on the
+	 * corresponding tab panels so CSS [aria-hidden="true"] { display:none }
+	 * picks up the change.
+	 *
+	 * @param {HTMLElement} newTab The button[role="tab"] becoming active.
+	 */
 	function switchTab( newTab ) {
 		var dialog = newTab.closest( '.wp-embed-share-dialog' );
 		if ( ! dialog ) {

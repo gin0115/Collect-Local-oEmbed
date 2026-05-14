@@ -51,7 +51,8 @@ class CLOE_Render {
 			return '';
 		}
 
-		// Resolve IDs from the editor snapshot into live publish-status posts.
+		$max_width = isset( $attributes['maxWidth'] ) ? (int) $attributes['maxWidth'] : 0;
+
 		$post_objects = array();
 		foreach ( $snapshots as $snapshot ) {
 			if ( empty( $snapshot['id'] ) ) {
@@ -67,20 +68,21 @@ class CLOE_Render {
 			return '';
 		}
 
-		// Share button uses dashicons; not auto-loaded on the front-end.
+		// Dashicons isn't enqueued on the front-end by default.
 		wp_enqueue_style( 'dashicons' );
 
+		// CSS variable consumed by .wp-embed's margin-bottom in style.scss.
+		$card_gap      = isset( $attributes['cardGap'] ) ? (int) $attributes['cardGap'] : 24;
 		$wrapper_attrs = get_block_wrapper_attributes(
-			array( 'class' => 'cloe-list' )
+			array(
+				'class' => 'cloe-list',
+				'style' => '--cloe-card-gap: ' . $card_gap . 'px;',
+			)
 		);
 
-		// Stash + restore $GLOBALS['post'] so we don't leak our per-card setup
-		// into the rest of the page (e.g. comments, related posts widgets).
 		$original_post = isset( $GLOBALS['post'] ) ? $GLOBALS['post'] : null;
 
-		// Cache the priorities of core's embed_content_meta hooks once. We
-		// remove + re-add print_embed_comments_button per-iteration on
-		// product cards. has_action() returns the priority int or false.
+		// Cached so we can suppress + restore the comments button per product card.
 		$comments_action_priority = has_action( 'embed_content_meta', 'print_embed_comments_button' );
 		$share_action_priority    = has_action( 'embed_content_meta', 'print_embed_sharing_button' );
 
@@ -92,21 +94,12 @@ class CLOE_Render {
 				$GLOBALS['post'] = $post; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 				setup_postdata( $post );
 
-				// Detect WC products. WC_Embed gates all its product-embed
-				// hooks on is_embedded_product() (which requires is_embed()
-				// to be true) — that never fires for inline block render,
-				// so we replicate the price + buy buttons + comment-hide
-				// behaviour ourselves for product posts.
 				$is_product = ( 'product' === get_post_type( $post ) );
 				$wc_product = ( $is_product && function_exists( 'wc_get_product' ) )
 					? wc_get_product( $post->ID )
 					: null;
 
-				// On product cards the comments link is noise — WC's own
-				// product embed strips it via remove_comments_button (which
-				// is gated on is_embedded_product() and never fires for us).
-				// Unhook print_embed_comments_button for this iteration; we
-				// restore it after rendering the card to preserve order.
+				// WC gates its own remove on is_embed() so it no-ops for us; suppress here instead.
 				$suppress_comments = $is_product && false !== $comments_action_priority;
 				if ( $suppress_comments ) {
 					remove_action(
@@ -115,14 +108,8 @@ class CLOE_Render {
 						$comments_action_priority
 					);
 				}
-				?>
-				<?php
-				// Replicate the thumbnail shape logic from core's
-				// embed-content.php: loop all registered sizes to find the
-				// widest aspect ratio, then classify as 'rectangular' (>=1.75)
-				// or 'square' (anything else). Rectangular shows ABOVE the
-				// heading at full width; square shows AFTER the heading and
-				// floats left of the excerpt.
+
+				// Mirrors core's embed-content.php shape detection.
 				$thumbnail_id = 0;
 				$shape        = '';
 				$image_size   = 'full';
@@ -134,7 +121,7 @@ class CLOE_Render {
 					$thumbnail_id = get_the_ID();
 				}
 
-				/** This filter is documented in wp-includes/theme-compat/embed-content.php */
+				// This filter is documented in wp-includes/theme-compat/embed-content.php.
 				$thumbnail_id = apply_filters( 'embed_thumbnail_id', $thumbnail_id );
 
 				if ( $thumbnail_id ) {
@@ -164,7 +151,14 @@ class CLOE_Render {
 					$shape = apply_filters( 'embed_thumbnail_image_shape', $shape, $thumbnail_id );
 				}
 				?>
-				<li <?php post_class( array( 'cloe-card', 'wp-embed' ) ); ?>>
+				<li
+					<?php post_class( array( 'cloe-card', 'wp-embed' ) ); ?>
+					<?php
+					if ( $max_width > 0 ) {
+						echo ' style="' . esc_attr( 'max-width: ' . $max_width . 'px;' ) . '"';
+					}
+					?>
+				>
 					<?php if ( $thumbnail_id && 'rectangular' === $shape ) : ?>
 						<div class="wp-embed-featured-image rectangular">
 							<a href="<?php the_permalink(); ?>" target="_top">
@@ -200,17 +194,12 @@ class CLOE_Render {
 					</div>
 
 					<?php
+					// WC_Embed::product_buttons() is public static with no gate.
 					if ( $wc_product && class_exists( 'WC_Embed' ) ) {
-						// product_buttons() is public static with no gate, so
-						// we can call it directly to get WC's exact markup.
 						echo WC_Embed::product_buttons(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 					}
 
-					/**
-					 * Fires between the embed excerpt and the footer.
-					 *
-					 * Standard core slot — other plugins may hook here.
-					 */
+					// This action is documented in wp-includes/theme-compat/embed-content.php.
 					do_action( 'embed_content' );
 					?>
 
@@ -219,38 +208,20 @@ class CLOE_Render {
 
 						<div class="wp-embed-meta">
 							<?php
-							/**
-							 * Fires inside the embed meta area.
-							 *
-							 * Core hooks print_embed_comments_button +
-							 * print_embed_sharing_button here. The comments
-							 * button is suppressed per-iteration above for
-							 * product cards via remove_action, then restored
-							 * after the card markup closes so the comments /
-							 * share visual order is preserved on the next
-							 * iteration.
-							 */
+							// This action is documented in wp-includes/theme-compat/embed-content.php.
 							do_action( 'embed_content_meta' );
 							?>
 						</div>
 					</div>
 
 					<?php
-					// Core's template places this after the .wp-embed div via
-					// the embed_footer action. We can't put it outside the
-					// <li> without breaking HTML, so it lives inside the card
-					// and CSS positions it absolutely over the card surface.
+					// Core renders the share dialog AFTER the .wp-embed div; we keep it inside the <li> for valid HTML and overlay it with CSS.
 					print_embed_sharing_dialog();
 					?>
 				</li>
 				<?php
 				if ( $suppress_comments ) {
-					// Re-add print_embed_comments_button. If it shares its
-					// priority bucket with print_embed_sharing_button, naively
-					// re-adding pushes it to the END of that bucket, which
-					// reverses the visual order to [share, comments]. To keep
-					// the original [comments, share] order, also remove +
-					// re-add the share button so both go back in sequence.
+					// Restore comments button; if it shared a priority bucket with the share button, cycle the share button too to preserve [comments, share] order.
 					$share_in_same_bucket = false !== $share_action_priority
 						&& $share_action_priority === $comments_action_priority;
 

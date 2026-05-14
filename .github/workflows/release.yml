@@ -1,13 +1,18 @@
 name: Create release
 
-# Fires when a release is created in the GitHub UI. Builds the plugin from
-# source and attaches a clean zip of the runtime files to the release. The
-# zip is what end-users install in WP — no node_modules, src/, dev tooling.
+# Fires when a release is created in the GitHub UI — for both regular
+# releases and pre-releases (the `created` event covers both). Builds the
+# plugin and attaches a clean zip of the runtime files to the release.
+# The zip is what end-users install in WP — no node_modules, src/, dev
+# tooling.
 
 on:
   release:
     types:
       - created
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -55,8 +60,10 @@ jobs:
 
       - name: Attach zip to release
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
         with:
+          # The release already exists (created by the user in the GitHub
+          # UI). Whether it's flagged pre-release or not is set there too,
+          # so we don't override it here.
           files: ${{ github.event.repository.name }}.zip
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
