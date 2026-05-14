@@ -1,0 +1,37 @@
+# Dependencies
+node_modules/
+vendor/
+
+# Build output (regenerated from src/ via `npm run build`)
+build/
+
+# Plugin distribution zip from `npm run plugin-zip`
+*.zip
+
+# Logs
+*.log
+npm-debug.log*
+yarn-error.log*
+
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Test / coverage artifacts
+.phpunit.result.cache
+coverage/
+.phpunit.cache/
+
+# Local WP / dev env config
+wp-cli.local.yml
+.wp-env.override.json
+
+# Local Claude Code project settings
+.claude/

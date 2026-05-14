@@ -1,0 +1,174 @@
+.cloe-block-editor {
+	// Cards rendered in preview mode aren't interactive — keep clicks
+	// from following links/buttons inside them while editing.
+	.cloe-list--editor .cloe-card {
+		pointer-events: none;
+	}
+}
+
+.cloe-editor-panel {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding: 20px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+}
+
+.cloe-editor-panel__header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+}
+
+.cloe-editor-panel__title {
+	margin: 0;
+	font-size: 16px;
+	font-weight: 600;
+	color: #1d2327;
+}
+
+.cloe-editor-panel__filters {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	padding: 12px;
+	background: #f6f7f7;
+	border-radius: 4px;
+}
+
+.cloe-editor-panel__label {
+	margin: 0 0 6px;
+	font-size: 11px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: #50575e;
+}
+
+.cloe-editor-panel__type-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+
+	// CheckboxControl ships its own margin-bottom; we want a flat row.
+	.components-base-control,
+	.components-checkbox-control {
+		margin-bottom: 0 !important;
+	}
+}
+
+.cloe-editor-panel__tax {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.cloe-editor-panel__columns {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 16px;
+
+	@media (max-width: 720px) {
+		grid-template-columns: 1fr;
+	}
+}
+
+.cloe-editor-panel__col {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	min-width: 0;
+}
+
+.cloe-editor-panel__col-title {
+	margin: 0;
+	font-size: 13px;
+	font-weight: 600;
+	color: #1d2327;
+}
+
+.cloe-editor-panel__empty {
+	margin: 0;
+	color: #646970;
+	font-style: italic;
+}
+
+.cloe-editor-panel__list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	max-height: 360px;
+	overflow-y: auto;
+}
+
+.cloe-editor-panel__result {
+	margin: 0;
+}
+
+.cloe-editor-panel__result-btn {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	width: 100%;
+	padding: 8px 10px;
+	background: transparent;
+	border: 1px solid transparent;
+	border-radius: 3px;
+	text-align: left;
+	cursor: pointer;
+	color: #1d2327;
+
+	&:hover:not(:disabled) {
+		background: #f0f0f1;
+		border-color: #dcdcde;
+	}
+
+	&:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+}
+
+.cloe-editor-panel__result-title {
+	font-weight: 600;
+	font-size: 13px;
+	line-height: 1.3;
+}
+
+.cloe-editor-panel__result-meta {
+	font-size: 11px;
+	color: #646970;
+	margin-top: 2px;
+}
+
+.cloe-editor-panel__selected {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 8px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 3px;
+}
+
+.cloe-editor-panel__selected-title {
+	flex: 1;
+	font-size: 13px;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.cloe-editor-panel__selected-actions {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+	flex: 0 0 auto;
+}

@@ -1,0 +1,62 @@
+name: Create release
+
+# Fires when a release is created in the GitHub UI. Builds the plugin from
+# source and attaches a clean zip of the runtime files to the release. The
+# zip is what end-users install in WP — no node_modules, src/, dev tooling.
+
+on:
+  release:
+    types:
+      - created
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        run: npm run build
+
+      # Zip the plugin folder excluding source, dev tooling, and repo metadata.
+      # The contents of build/ are what the runtime needs; src/ stays out.
+      - name: Zip plugin
+        run: |
+          zip -r ${{ github.event.repository.name }}.zip . \
+            -x ".git/*" \
+               ".github/*" \
+               ".gitignore" \
+               ".claude/*" \
+               ".vscode/*" \
+               ".idea/*" \
+               ".editorconfig" \
+               "node_modules/*" \
+               "src/*" \
+               "package.json" \
+               "package-lock.json" \
+               "postcss.config.js" \
+               "HANDOVER.md" \
+               "*.log" \
+               ".DS_Store" \
+               "Thumbs.db" \
+               ".phpunit.result.cache" \
+               "coverage/*" \
+               "tests/*"
+
+      - name: Attach zip to release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: ${{ github.event.repository.name }}.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

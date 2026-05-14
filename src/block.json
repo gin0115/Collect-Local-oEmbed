@@ -1,0 +1,32 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "collect-local-oembed/posts",
+	"title": "Collect Local oEmbed",
+	"description": "Collect local posts and render them as a list of native-style WP embed cards. Renders server-side with a 24hr transient cache; full post details are stored in attributes so page/edge/object caches always have what they need.",
+	"category": "embed",
+	"icon": "format-aside",
+	"keywords": ["embed", "oembed", "posts", "collection", "list"],
+	"textdomain": "collect-local-oembed",
+	"supports": {
+		"html": false,
+		"align": ["wide", "full"],
+		"spacing": {
+			"padding": true,
+			"margin": true
+		}
+	},
+	"attributes": {
+		"posts": {
+			"type": "array",
+			"default": [],
+			"items": {
+				"type": "object"
+			}
+		}
+	},
+	"editorScript": "file:./index.js",
+	"editorStyle": ["file:./index.css", "file:./style-index.css"],
+	"style": "file:./style-index.css",
+	"viewScript": "file:./view.js"
+}
