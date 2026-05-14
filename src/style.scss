@@ -70,7 +70,14 @@
         // multiple cards per render (not one per iframe).
         list-style: none !important;
         position: relative;
-        margin: 0 0 1.5rem;
+        // Gap between stacked cards. Driven by the block attribute
+        // `cardGap` via the --cloe-card-gap CSS variable set on the
+        // wrapper; falls back to 1.5rem if the variable isn't present.
+        margin: 0 0 var(--cloe-card-gap, 1.5rem);
+        // Include padding + border in the width so the user-set maxWidth
+        // attribute reflects the actual rendered size of the card, rather
+        // than just the content area inside 25px padding + 1px border.
+        box-sizing: border-box;
         // --- below is straight port from core ---
         padding: 25px;
         font-size: 14px;
@@ -84,6 +91,10 @@
         // Clearfix for the floated .wp-embed-featured-image.square
         overflow: auto;
         zoom: 1;
+        // The clearfix's `overflow: auto` shows scrollbars whenever
+        // content very slightly overflows (especially with the heading's
+        // line-height). Hide them — the card itself doesn't scroll.
+        scrollbar-width: none;
     }
     .wp-embed a {
         color: #646970;
@@ -331,6 +342,15 @@
     .wp-embed-share-dialog-open {
         margin: 0;
     }
+}
+
+// Frontend-only nudge for the share icon. The editor block wrapper carries
+// .cloe-block-editor (set by useBlockProps in src/edit.js); the frontend
+// wrapper does not — so :not() scopes this away from the editor preview.
+.wp-block-collect-local-oembed-posts:not(.cloe-block-editor)
+    .wp-embed-share-dialog-open
+    .dashicons {
+    top: -4px;
 }
 
 // =========================================================================

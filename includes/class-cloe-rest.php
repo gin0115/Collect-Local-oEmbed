@@ -1,6 +1,6 @@
 <?php
 /**
- * Custom REST endpoint that powers the editor's filterable post picker.
+ * REST endpoint that powers the editor's post picker.
  *
  * @package collect-local-oembed
  */
@@ -10,14 +10,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * REST routes for the block editor picker.
+ * REST routes for the editor picker.
  */
 class CLOE_REST {
 
 	const NAMESPACE = 'collect-local-oembed/v1';
 
 	/**
-	 * Wire up the rest_api_init hook.
+	 * Hook into rest_api_init.
 	 *
 	 * @return void
 	 */
@@ -26,7 +26,7 @@ class CLOE_REST {
 	}
 
 	/**
-	 * Register the search route.
+	 * Register the /search route.
 	 *
 	 * @return void
 	 */

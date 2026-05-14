@@ -1,3 +1,21 @@
+/**
+ * Block editor for the Collect Local oEmbed block.
+ *
+ * Provides:
+ *   - The Edit component (block edit/preview surface)
+ *   - InspectorControls for selection summary + card sizing
+ *   - An in-canvas picker (EditorPanel) with search, post-type/taxonomy
+ *     filters, paginated results, and the selected list
+ *   - The editor preview card (EditorCard) — mirrors the frontend
+ *     wp-embed markup so the same style.scss rules apply
+ *
+ * Talks to the REST endpoint at /collect-local-oembed/v1/search; full
+ * payloads stored on `attributes.posts` are the contract built by
+ * CLOE_Render::build_post_payload in PHP.
+ *
+ * @package collect-local-oembed
+ */
+
 import { __, sprintf } from '@wordpress/i18n';
 import { useState, useEffect, useMemo, useRef } from '@wordpress/element';
 import {
@@ -17,6 +35,7 @@ import {
 	Notice,
 	ToolbarGroup,
 	ToolbarButton,
+	RangeControl,
 } from '@wordpress/components';
 import apiFetch from '@wordpress/api-fetch';
 import { addQueryArgs } from '@wordpress/url';
@@ -34,29 +53,54 @@ const REST_NAMESPACE = '/collect-local-oembed/v1';
 // (CLOE_REST::register_routes per_page args).
 const PICKER_PER_PAGE = 50;
 
-// Used on every anchor / button inside the editor preview so clicks don't
-// try to navigate or open the (un-wired) share dialog while editing.
+/**
+ * Click handler that swallows navigation. Used on links + buttons inside
+ * the editor preview so the user can edit the block without accidentally
+ * following the card's permalink or opening the (un-wired) share dialog.
+ *
+ * @param {Event} e Click event.
+ */
 const preventNav = ( e ) => e.preventDefault();
 
-// Fallback used wherever we surface a post's title — REST returns an
-// empty string for untitled drafts/auto-drafts.
+/**
+ * Resolve a post title for display, falling back when the REST response
+ * returns an empty string (drafts / auto-drafts with no title set).
+ *
+ * @param {string} title Raw title from the REST payload.
+ * @return {string} Displayable title, never empty.
+ */
 const displayTitle = ( title ) =>
 	title && title.trim()
 		? title
 		: __( '(no title)', 'collect-local-oembed' );
 
+/**
+ * Block edit component.
+ *
+ * Renders either the in-canvas picker (when `editMode` is on, or there
+ * are no posts yet) or a preview of the selected cards. The same
+ * `attributes.posts` payload is consumed by the PHP frontend render via
+ * CLOE_Render::build_post_payload.
+ *
+ * @param {Object}   props
+ * @param {Object}   props.attributes
+ * @param {Function} props.setAttributes
+ */
 export default function Edit( { attributes, setAttributes } ) {
-	const { posts = [] } = attributes;
-	const blockProps = useBlockProps( { className: 'cloe-block-editor' } );
+	const { posts = [], maxWidth = 500, cardGap = 24 } = attributes;
+	const blockProps = useBlockProps( {
+		className: 'cloe-block-editor',
+		// CSS variable consumed by .wp-embed's margin-bottom in style.scss.
+		style: { '--cloe-card-gap': `${ cardGap }px` },
+	} );
 
-	// Default to edit-mode when the block is fresh (no posts yet) so the
-	// user lands directly on the picker. Once a selection exists, show the
-	// preview and let them toggle into edit when they want to change it.
+	const cardStyle =
+		maxWidth > 0 ? { maxWidth: `${ maxWidth }px` } : undefined;
+
+	// Default to edit-mode when the block is fresh so the user lands on the picker.
 	const [ editMode, setEditMode ] = useState( () => posts.length === 0 );
 
-	// Pull the site name + icon so the editor footer matches what the
-	// frontend renders via the_embed_site_title(). __unstableBase is the
-	// public WP REST `/wp/v2/` index endpoint — no auth required.
+	// __unstableBase is the public WP REST /wp/v2/ index — no auth required.
 	const { siteName, siteIconUrl } = useSelect( ( select ) => {
 		const site = select( 'core' ).getEntityRecord(
 			'root',
@@ -183,9 +227,19 @@ export default function Edit( { attributes, setAttributes } ) {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ search, selectedTypes, termFilters ] );
 
-	// Fetch a page of results from the picker endpoint. `targetPage = 1`
-	// replaces the current list (used on initial search / filter change);
-	// `targetPage > 1` appends (used by Load more).
+	/**
+	 * Fetch a page of results from the picker endpoint.
+	 *
+	 * `targetPage === 1` replaces the current results list (used on
+	 * initial search / filter change); any higher value appends to the
+	 * existing list (used by the Load more button).
+	 *
+	 * Reads the X-WP-TotalPages response header to update `hasMore` so
+	 * the Load more button can decide whether to render.
+	 *
+	 * @param {number} targetPage 1-based page index to fetch.
+	 * @return {Promise<void>}
+	 */
 	const fetchPickerPage = ( targetPage ) => {
 		const isFirstPage = targetPage === 1;
 		if ( isFirstPage ) {
@@ -262,11 +316,18 @@ export default function Edit( { attributes, setAttributes } ) {
 
 	const isSelected = ( id ) => posts.some( ( p ) => p.id === id );
 
-	// When the user picks a result, fetch the FULL payload (thumbnail,
-	// excerpt, dimensions, etc.) for just that one post and store it on
-	// the block. The picker list only carries the minimal fields needed
-	// to display the option, so we re-fetch here to get everything the
-	// editor preview + frontend render rely on.
+	/**
+	 * Add a picked result to the block's selection.
+	 *
+	 * The picker results list only carries the minimal fields needed for
+	 * the option label (id, post_type, title, date_formatted, permalink),
+	 * so this fetches the full payload (thumbnail, excerpt, dimensions,
+	 * author) via context=view + include=[id] before storing it on the
+	 * block. The editor preview + frontend render both rely on the full
+	 * payload shape from CLOE_Render::build_post_payload.
+	 *
+	 * @param {Object} pickerItem A row from the picker results list.
+	 */
 	const addPost = ( pickerItem ) => {
 		if ( isSelected( pickerItem.id ) ) {
 			return;
@@ -381,6 +442,54 @@ export default function Edit( { attributes, setAttributes } ) {
 							: __( 'Edit selection', 'collect-local-oembed' ) }
 					</Button>
 				</PanelBody>
+
+				<PanelBody
+					title={ __( 'Card sizing', 'collect-local-oembed' ) }
+					initialOpen={ false }
+				>
+					<RangeControl
+						__nextHasNoMarginBottom
+						label={ __( 'Max width (px)', 'collect-local-oembed' ) }
+						help={ __(
+							'Constrain each card to a maximum width. Leave at 0 for no constraint.',
+							'collect-local-oembed'
+						) }
+						value={ maxWidth }
+						min={ 0 }
+						max={ 1500 }
+						step={ 10 }
+						allowReset
+						resetFallbackValue={ 500 }
+						onChange={ ( value ) =>
+							setAttributes( {
+								maxWidth: value === undefined ? 500 : value,
+							} )
+						}
+					/>
+
+					<RangeControl
+						__nextHasNoMarginBottom
+						label={ __(
+							'Gap between cards (px)',
+							'collect-local-oembed'
+						) }
+						help={ __(
+							'Vertical space between stacked cards.',
+							'collect-local-oembed'
+						) }
+						value={ cardGap }
+						min={ 0 }
+						max={ 100 }
+						step={ 2 }
+						allowReset
+						resetFallbackValue={ 24 }
+						onChange={ ( value ) =>
+							setAttributes( {
+								cardGap: value === undefined ? 24 : value,
+							} )
+						}
+					/>
+				</PanelBody>
 			</InspectorControls>
 
 			<div { ...blockProps }>
@@ -430,6 +539,7 @@ export default function Edit( { attributes, setAttributes } ) {
 								post={ p }
 								siteName={ siteName }
 								siteIconUrl={ siteIconUrl }
+								style={ cardStyle }
 							/>
 						) ) }
 					</ul>
@@ -439,6 +549,34 @@ export default function Edit( { attributes, setAttributes } ) {
 	);
 }
 
+/**
+ * In-canvas picker panel.
+ *
+ * Two columns: search-filtered results on the left, the current
+ * selection (with reorder + remove controls) on the right. Driven
+ * entirely by props from the parent Edit component.
+ *
+ * @param {Object}   props
+ * @param {string}   props.search             Current search term.
+ * @param {Function} props.setSearch          Search term setter.
+ * @param {Array}    props.postTypes          All viewable post types.
+ * @param {string[]} props.selectedTypes      Slugs of post types in scope.
+ * @param {Function} props.togglePostType     Toggle a post-type filter.
+ * @param {boolean}  props.showTaxFilters     Whether to show the taxonomy section.
+ * @param {Array}    props.taxFilterControls  Memoised <TaxonomyTermFilter> elements.
+ * @param {Array}    props.results            Current page of picker results.
+ * @param {boolean}  props.loadingResults     Initial-page loading flag.
+ * @param {boolean}  props.loadingMore        Load-more loading flag.
+ * @param {boolean}  props.hasMore            Whether more pages remain.
+ * @param {Function} props.loadMore           Fetch the next page.
+ * @param {string}   props.error              Error message to surface, if any.
+ * @param {Array}    props.posts              Currently selected posts.
+ * @param {Function} props.isSelected         (id) => boolean.
+ * @param {Function} props.addPost            Add a picker row to the selection.
+ * @param {Function} props.removePost         Remove a selected post by ID.
+ * @param {Function} props.movePost           Move a selected post up/down.
+ * @param {Function} props.onDone             Exit the picker into preview mode.
+ */
 function EditorPanel( {
 	search,
 	setSearch,
@@ -665,19 +803,31 @@ function EditorPanel( {
 	);
 }
 
-function EditorCard( { post: p, siteName, siteIconUrl } ) {
+/**
+ * Editor preview card.
+ *
+ * Mirrors the frontend's wp-embed markup so the same style.scss rules
+ * style it consistently in the editor. Shape detection (rectangular vs
+ * square) intentionally matches core's embed-content.php logic so the
+ * preview matches what the PHP render produces.
+ *
+ * @param {Object} props
+ * @param {Object} props.post         Full post payload (build_post_payload shape).
+ * @param {string} props.siteName     Site title for the footer.
+ * @param {string} props.siteIconUrl  Site icon URL for the footer.
+ * @param {Object} [props.style]      Inline style applied to the <li> (e.g. max-width).
+ */
+function EditorCard( { post: p, siteName, siteIconUrl, style } ) {
 	const isProduct = 'product' === p.post_type;
 	const aspectRatio =
 		p.thumbnail_width && p.thumbnail_height
 			? p.thumbnail_width / p.thumbnail_height
 			: 1;
-	// Same shape detection as the PHP render (embed-content.php):
-	// >=1.75 is rectangular and goes ABOVE the heading, anything else is
-	// square and floats next to the excerpt.
+	// Shape rule matches core's embed-content.php so editor + frontend agree.
 	const shape = aspectRatio >= 1.75 ? 'rectangular' : 'square';
 
 	return (
-		<li className="cloe-card wp-embed">
+		<li className="cloe-card wp-embed" style={ style }>
 			{ shape === 'rectangular' && p.thumbnail && (
 				<div className="wp-embed-featured-image rectangular">
 					<a href={ p.permalink || '#' } onClick={ preventNav }>
@@ -763,6 +913,18 @@ function EditorCard( { post: p, siteName, siteIconUrl } ) {
 	);
 }
 
+/**
+ * Multi-select term picker for a single taxonomy.
+ *
+ * Fetches the taxonomy's terms on mount (capped at 100), renders a
+ * FormTokenField of suggestions, and reports the selected term IDs
+ * back to the parent.
+ *
+ * @param {Object}   props
+ * @param {Object}   props.taxonomy             Taxonomy meta ({ slug, name, rest_base }).
+ * @param {number[]} props.value                Selected term IDs.
+ * @param {Function} props.onChange             Called with the new term ID array.
+ */
 function TaxonomyTermFilter( { taxonomy, value, onChange } ) {
 	const [ allTerms, setAllTerms ] = useState( [] );
 	const [ loading, setLoading ] = useState( false );

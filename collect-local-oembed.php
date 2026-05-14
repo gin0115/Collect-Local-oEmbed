@@ -27,6 +27,8 @@ require_once CLOE_PLUGIN_DIR . 'includes/class-cloe-rest.php';
 
 /**
  * Register the block from the wp-scripts build directory.
+ *
+ * @return void
  */
 function cloe_register_block() {
 	$build_metadata = CLOE_PLUGIN_DIR . 'build/block.json';
